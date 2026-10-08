@@ -1,319 +1,65 @@
 ---
 name: sjtu-canvas-skill
-description: Interacts with the SJTU Canvas API to manage courses, assignments, and files. Use this skill for tasks related to SJTU Canvas.
+description: Access SJTU Canvas courses, assignments, files, classroom videos and subtitles, and prepare lecture review notes from course materials. Use for Shanghai Jiao Tong University Canvas tasks and course revision.
 ---
 
 # SJTU Canvas Skill
 
-This skill provides a command-line interface (CLI) to interact with the Shanghai Jiao Tong University (SJTU) Canvas Learning Management System. It allows you to access course information, manage assignments, and handle files.
+Use the bundled CLI to retrieve Canvas resources and prepare local review context. The host agent turns that context into finished study notes using its selected model provider.
 
-## Configuration
+## Setup and credentials
 
-Configuration is handled via CLI options or environment variables. By default use `.env` file in this skill directory to store your credentials.
+Install the complete repository, including `scripts/`, `references/`, `docs/`, `pyproject.toml`, and `uv.lock`; a raw `SKILL.md` download is insufficient. Run commands from the installed skill directory. See [CLI setup](docs/cli.md) for dependency installation and command details.
 
-### Environment Variables
+- The CLI loads `TOKEN`, optional `BASE_URL` (default `https://oc.sjtu.edu.cn`), and `OC_COOKIE` from the skill directory's `.env` or the process environment. Existing environment values take precedence.
+- All subcommands currently pass through the Canvas token check, including video commands. Top-level `--help` needs no credentials. Missing `TOKEN` prompts only with an interactive terminal; non-interactive calls fail instead of waiting for input.
+- `study-note --workspace` reads `OC_COOKIE` from that workspace's `.env` first, falling back to the skill/process value. It does **not** load `TOKEN` from that workspace.
+- Before querying, check only whether credentials are present. Never print their values or read a whole `.env` into model context. Direct users to [the credential guide](docs/credentials.md) when setup is missing.
+- Prefer `--json` before the subcommand. Check the returned JSON `status` / `message` as well as the process exit status: some existing commands report errors in JSON while exiting with code 0.
 
-- `TOKEN`: Your Canvas API token.
-- `BASE_URL`: The base URL for the Canvas instance (defaults to `https://oc.sjtu.edu.cn`).
+## Optional OrcaRouter provider
 
-### CLI Options
+When the user chooses OrcaRouter, read [docs/orcarouter.md](docs/orcarouter.md) and use the configuration example for their host agent. The repository contains actual provider snippets in `docs/providers/`; installing the skill alone does not activate them.
 
-- `--token`: Your Canvas API token.
-- `--base-url`: The base URL for the Canvas instance.
-- `--json`: Output raw JSON instead of formatted tables (ideal for agent usage).
+Keep provider choice with the user. Use their own OrcaRouter API key in the host agent's credential store or environment, separately from Canvas credentials. Changing `BASE_URL` changes the **Canvas** server, not the model endpoint. The Canvas CLI does not consume `ORCAROUTER_API_KEY` or call model APIs.
 
-### How to get an API Token
+The OrcaRouter signup link in the guide is a project referral link; disclose that the maintainer may receive a share of referred usage. Do not promise free access, a fixed model lineup, or successful revenue attribution. Only send course content to a cloud model when that use is permitted; never include credentials in prompts.
 
-1.  Log in to your SJTU Canvas account.
-2.  Go to **Account** > **Settings**.
-3.  Scroll down to the **Approved Integrations** section.
-4.  Click **+ New Access Token**.
-5.  Give it a purpose (e.g., "Gemini CLI Agent") and an expiration date.
-6.  Click **Generate Token**.
-7.  **Important**: Copy the generated token immediately. You will not be able to see it again.
+## Course review workflow
 
-### Local installation inside Hermes skill directory
-
-If installed from a direct raw `SKILL.md` URL, Hermes may install only `SKILL.md` and omit the repo's CLI implementation files. For this skill, clone the repo and copy at least `references/`, `scripts/`, `pyproject.toml`, `uv.lock`, and `README.md` into the installed skill directory, then verify from that directory:
+1. Resolve a Chinese course name with `uv run main --json list-courses`. Never guess course IDs. If several courses match, show IDs and terms and ask which one to use.
+2. Find lectures with `uv run main --json list-videos <course_id>`; match lecture numbers to returned titles and video IDs.
+3. Find materials with `uv run main --json list-files <course_id>`. Use the returned file URL with `download-file` and save into the course workspace's `materials/`. If a signed URL expires, query a fresh one.
+4. Build context for each lecture using the matching local material:
 
 ```bash
-git clone https://github.com/leinfinitr/sjtu-canvas-skill.git /tmp/sjtu-canvas-skill
-SKILL_DIR="$LOCALAPPDATA/hermes/skills/sjtu-canvas-skill"  # Windows git-bash example
-cp -R /tmp/sjtu-canvas-skill/references "$SKILL_DIR/"
-cp -R /tmp/sjtu-canvas-skill/scripts "$SKILL_DIR/"
-cp /tmp/sjtu-canvas-skill/pyproject.toml /tmp/sjtu-canvas-skill/uv.lock /tmp/sjtu-canvas-skill/README.md "$SKILL_DIR/"
-cd "$SKILL_DIR"
-uv run main --help
+uv run main --json study-note <course_id> --video-id '<video_id>' --material 'hand15.pdf' --workspace '/path/to/course-workspace'
 ```
 
-On Windows Hermes terminal uses git-bash/MSYS; `$LOCALAPPDATA/hermes/skills/sjtu-canvas-skill` works, and `/tmp/...` may resolve under the Windows temp directory.
+5. Read the resulting `study_note.md` and `transcript.txt` and write the requested review notes. `study_note.md` preserves raw material text and subtitles; it is not a completed LLM summary. See [workspace and output layout](docs/workspace.md).
+6. Verify generated files before reporting completion. Reuse existing materials and transcripts when available. If a lecture or subtitle is unavailable, clearly mark the gap and use only the evidence actually obtained.
 
-Credential behavior: if `TOKEN` is not set, `uv run main --json list-courses` prompts interactively for the Canvas token and can hang in non-interactive tool calls. Before running Canvas queries, check for `TOKEN`/`BASE_URL`/`OC_COOKIE` in `hermes/skills/sjtu-canvas-skill/.env` or pass `--token` explicitly. Use `TOKEN` for Canvas API course/files/assignments; use `OC_COOKIE` additionally for classroom video/subtitle workflows.
+`download-subtitle` writes `transcript.txt` and `metadata.json`. `review-video` is currently an alias for that workflow; neither creates an SRT or a finished review note. `study-note` adds `study_note.md`. The CLI does not automatically download a missing course material: use `list-files` / `download-file` first.
 
-See `references/local-install-and-dns.md` for local install details, non-interactive credential checks, the Windows aiohttp/aiodns DNS workaround, and how to interpret `list-videos` failures when course-file workflows still work.
+## Review-note quality
 
-See `references/review-workflow.md` for the lecture-review workflow: resolve course/video/material IDs, download Canvas files, download subtitles, extract PDF text, combine sources into a review note, and handle stale-cookie or missing-video pitfalls.
+Unless the user requests a shorter format, produce detailed Chinese study notes with definitions, intuition, proof logic, algorithmic motivation, complexity analysis, pitfalls, and self-test questions. Combine slide structure with the teacher's explanations and cite actual page/slide labels and video timestamps. Mark missing or noisy evidence rather than inventing citations.
 
-See `references/batch-guide-review-workflow.md` when the user provides a `guide.md` mapping many PDFs to lecture numbers and asks for all course review materials. It covers cache reuse, subagent batching, gap-filling after timeouts, transcript-missing handling, and `INDEX.md` generation.
+Work in small verified batches (for example, one or two lectures). For existing notes, update the relevant content and stale caveats without creating competing copies. Refresh an index only from files actually present.
 
-See `references/incremental-review-updates.md` when a review note already exists and a renewed cookie or later Canvas update makes a previously missing lecture/video/subtitle available; patch the existing note and remove stale caveats rather than creating a competing note.
+## Other commands
 
-See `references/early-lecture-subtitle-review.md` when local lecture PDFs/PPTX are already present and `guide.md` maps `lecN` files to classroom-video lecture numbers; it covers combining teacher subtitles with slide structure, marking missing/noisy subtitles, and skipping later student/team-report sections.
+The CLI also provides `get-me`, `list-assignments`, `list-folders`, and `submit`. See [docs/cli.md](docs/cli.md) for arguments and examples. Submit an assignment only when the user requests submission and the course, assignment, and files are identified.
 
-See `references/local-rewrite-and-index-refresh.md` when the workspace already has local PDFs, extracted text, transcripts, and older review notes, and the task is to do a final high-quality rewrite / gap-fill pass plus rebuild `reviews/INDEX.md` from actual filesystem state.
+## Read the relevant reference when needed
 
-See `references/per-lecture-review-workflow.md` when the user asks for review materials for several local `lecN` course days and expects one file per day/lecture mapping. It covers using `guide.md`, loading `.env` from the skill directory, Windows path pitfalls, skipping student presentation segments, generating per-lecture notes, and refreshing `reviews/INDEX.md`.
+- [Local installation and DNS](references/local-install-and-dns.md): incomplete Hermes installs, credential checks, and Windows DNS failures.
+- [Review workflow](references/review-workflow.md): course/video/material discovery, local extraction, and missing-video pitfalls.
+- [Batch guide workflow](references/batch-guide-review-workflow.md): a `guide.md` mapping many materials to lecture numbers, cache reuse, and index generation.
+- [Incremental review updates](references/incremental-review-updates.md): fill missing subtitles in existing notes and remove stale caveats.
+- [Early lecture review](references/early-lecture-subtitle-review.md): combine local lecture files and teacher subtitles, handling noisy or student-report segments.
+- [Local rewrite and index refresh](references/local-rewrite-and-index-refresh.md): improve existing notes from local sources and rebuild the index.
+- [Per-lecture workflow](references/per-lecture-review-workflow.md): one review file per course-day/lecture mapping.
+- [Windows review pitfalls](references/windows-local-review-pitfalls.md): Git Bash paths, tool backends, and nested subtitle directories.
 
-See `references/windows-local-review-pitfalls.md` for Windows Git Bash/local-workspace pitfalls: verifying the actual tool backend after `/reload`, avoiding native-Python `/tmp` mismatches, normalizing nested downloaded subtitle paths, and the proven late-course update pattern.
-
-### Review-note quality and batching expectations
-
-For this user's SJTU Canvas review workflow, default to:
-
-- High-detail Chinese review notes, not brief template summaries.
-- A structure that explains definitions, intuition, proof logic, algorithmic motivation, complexity analysis, pitfalls, and self-test questions.
-- Integrating PDF slides with transcript evidence, but rewriting into clean study material rather than dumping raw extraction.
-- Small verified batches (for example 1-2 hands / lectures at a time) instead of one-shot mass generation across the whole course.
-
-When rewriting or upgrading existing review notes:
-
-- Treat concise or skeletal notes as insufficient unless the user explicitly asks for brevity.
-- Prefer the quality level of a polished exam-review handout: coherent narrative, explicit theorem dependencies, and concrete "why" explanations.
-- After each small batch, verify the generated files before claiming completion.
-
----
-
-### **`list-courses`**
-
-Lists all active courses for the current user.
-
-**Command:**
-
-```bash
-uv run main list-courses
-```
-
----
-
-### **`list-assignments <course_id>`**
-
-Lists all assignments for a given course.
-
-**Parameters:**
-
-- `course_id`: The ID of the course.
-
-**Command:**
-
-```bash
-uv run main list-assignments <course_id>
-```
-
----
-
-### **`submit <course_id> <assignment_id> <files...>`**
-
-Submits one or more files for an assignment.
-
-**Parameters:**
-
-- `course_id`: The ID of the course.
-- `assignment_id`: The ID of the assignment.
-- `files`: One or more paths to the files to submit.
-
-**Options:**
-
-- `--comment <comment>`: Add a text comment to the submission.
-
-**Command:**
-
-```bash
-uv run main submit <course_id> <assignment_id> <file1> <file2> --comment "My submission"
-```
-
----
-
-### **`get-me`**
-
-Gets the profile of the current user.
-
-**Command:**
-
-```bash
-uv run main get-me
-```
-
----
-
-### **`list-files <course_id>`**
-
-Lists all files for a given course.
-
-**Parameters:**
-
-- `course_id`: The ID of the course.
-
-**Command:**
-
-```bash
-uv run main list-files <course_id>
-```
-
----
-
-### **`list-folders <course_id>`**
-
-Lists all folders for a given course.
-
-**Parameters:**
-
-- `course_id`: The ID of the course.
-
-**Command:**
-
-```bash
-uv run main list-folders <course_id>
-```
-
----
-
-### **`download-file <url>`**
-
-Downloads a file from a specific URL.
-
-**Parameters:**
-
-- `url`: The URL of the file to download.
-
-**Options:**
-
-- `--path <path>`: The directory to save the file in (defaults to the current directory).
-
-**Command:**
-
-```bash
-uv run main download-file <file_url> --path /path/to/save
-```
-
----
-
-### **`list-videos <course_id>`**
-
-Lists classroom videos for a Canvas course. This uses SJTU's classroom video LTI platform and requires an authenticated `OC_COOKIE` browser cookie in addition to the Canvas API token.
-
-**Environment:**
-
-- `OC_COOKIE`: Browser Cookie header for an authenticated `oc.sjtu.edu.cn` session. Do not log or share it.
-
-**Command:**
-
-```bash
-uv run main --json list-videos <course_id>
-```
-
----
-
-### **`download-subtitle <course_id>`**
-
-Downloads platform-generated subtitles for a specific classroom video and saves `transcript.srt`, `transcript.txt`, `metadata.json`, and `review.md` locally.
-
-**Options:**
-
-- `--video-id <video_id>`: Video ID from `list-videos`.
-- `--out <dir>`: Output directory, defaults to `./reviews`.
-
-**Command:**
-
-```bash
-uv run main download-subtitle <course_id> --video-id <video_id> --out ./reviews
-```
-
----
-
-### **`review-video <course_id>`**
-
-Creates a local transcript from platform subtitles for a classroom video.
-
-**Command:**
-
-```bash
-uv run main review-video <course_id> --video-id <video_id> --out ./reviews
-```
-
----
-
-### **`study-note <course_id>`**
-
-Recommended review workflow. Combines a local course material file (PPTX/PDF/Markdown/text) with the corresponding classroom video transcript, and writes an agent-ready `study_note.md` plus `transcript.txt` and `metadata.json`.
-
-**Workspace convention:**
-
-```text
-course-workspace/
-  .env                  # contains OC_COOKIE=...
-  materials/            # PPT/PDF/homework/course files, any subdirectory layout is OK
-  reviews/              # generated by this command
-```
-
-**Command:**
-
-```bash
-uv run main study-note <course_id> \
-  --video-id <video_id> \
-  --material "第28讲 Hamilton" \
-  --workspace /path/to/course-workspace
-```
-
-If the requested material is missing, first download course files with `list-files` / `download-file`, or place the PPT/PDF in the workspace manually.
-
----
-
-When users provide a **Chinese course name** instead of a numeric `course_id`, always resolve the course ID first, then run downstream commands.
-
-### Workflow A: Chinese Course Name -> Course ID -> Course Queries
-
-1. List courses in JSON mode:
-
-```bash
-uv run main --json list-courses
-```
-
-2. Find the target course by name (exact match or contains match), then extract its `id`.
-
-3. Use that `course_id` for follow-up operations, for example:
-
-```bash
-uv run main list-assignments <course_id>
-uv run main list-folders <course_id>
-uv run main list-files <course_id>
-```
-
-Important:
-
-- Never guess `course_id` from the course name.
-- If multiple courses match the same Chinese name, ask the user to confirm by showing candidate IDs and term names.
-
-### Workflow B: Course ID -> List Files -> Download URL -> Download File
-
-For file downloads, do not call `download-file` directly unless you already have a valid file URL.
-
-1. Resolve `course_id` first (use Workflow A if needed).
-
-2. List files for that course:
-
-```bash
-uv run main --json list-files <course_id>
-```
-
-3. From the returned file list, select the target file and read its `url` field.
-
-4. Download using the URL:
-
-```bash
-uv run main download-file "<file_url>" --path ./downloads
-```
-
-Important:
-
-- The download URL is usually time-limited; fetch and use it promptly.
-- If download fails due to expired signature, re-run `list-files` to obtain a fresh URL and retry.
+Keep course content and credentials private. Respect Canvas access controls and the user's requested scope. See [SECURITY.md](SECURITY.md).

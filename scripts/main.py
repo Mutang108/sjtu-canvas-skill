@@ -161,7 +161,7 @@ async def _prompt_and_maybe_save_token(json_output: bool) -> str:
 @asyncclick.pass_context
 async def cli(ctx, token: str, base_url: str, json_output: bool):
     """
-    A CLI tool for SJTU Canvas based on the Rust implementation.
+    A CLI for SJTU Canvas course resources and lecture review context.
     """
     token = (token or "").strip()
     if not token:
@@ -572,7 +572,7 @@ async def list_videos(client: CanvasClient, course_id: int):
 @asyncclick.option("--out", "out_dir", default="./reviews", help="Output directory.")
 @asyncclick.pass_obj
 async def download_subtitle(client: CanvasClient, course_id: int, video_id: str, out_dir: str):
-    """Downloads platform subtitles as SRT/TXT for a classroom video."""
+    """Saves classroom video subtitles as transcript.txt and metadata.json."""
     try:
         video_client = SJTUVideoClient(_get_oc_cookie(), base_url=client.base_url)
         video_client.launch_video_platform(course_id)
@@ -622,7 +622,7 @@ async def download_subtitle(client: CanvasClient, course_id: int, video_id: str,
 @asyncclick.option("--out", "out_dir", default="./reviews", help="Output directory.")
 @asyncclick.pass_obj
 async def review_video(client: CanvasClient, course_id: int, video_id: str, out_dir: str):
-    """Creates a local Markdown review note from platform subtitles."""
+    """Alias for download-subtitle; saves transcript text and metadata."""
     await download_subtitle.callback(client, course_id, video_id, out_dir)
 
 @cli.command("study-note")

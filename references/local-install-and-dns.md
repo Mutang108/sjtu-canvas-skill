@@ -4,13 +4,17 @@ This note captures durable operational details discovered while installing and v
 
 ## Raw SKILL.md install omits CLI implementation
 
-`hermes skills install https://raw.githubusercontent.com/leinfinitr/sjtu-canvas-skill/main/SKILL.md --yes --force` installs only `SKILL.md`. The CLI commands in the skill require the repository implementation files. After installing from raw `SKILL.md`, clone the repository and copy these into the installed skill directory:
+Installing from a raw `SKILL.md` URL may omit the CLI implementation and supporting documentation. Prefer installing the complete repository. If only `SKILL.md` is present, clone the repository and copy these into the installed skill directory. The following is a Windows Git Bash example; adapt `SKILL_DIR` to the actual installed location:
 
 ```bash
 git clone https://github.com/leinfinitr/sjtu-canvas-skill.git /tmp/sjtu-canvas-skill
 SKILL_DIR="$LOCALAPPDATA/hermes/skills/sjtu-canvas-skill"
 cp -R /tmp/sjtu-canvas-skill/scripts "$SKILL_DIR/"
+cp -R /tmp/sjtu-canvas-skill/references "$SKILL_DIR/"
+cp -R /tmp/sjtu-canvas-skill/docs "$SKILL_DIR/"
+cp -R /tmp/sjtu-canvas-skill/images "$SKILL_DIR/"
 cp /tmp/sjtu-canvas-skill/pyproject.toml /tmp/sjtu-canvas-skill/uv.lock /tmp/sjtu-canvas-skill/README.md "$SKILL_DIR/"
+cp /tmp/sjtu-canvas-skill/SKILL.md /tmp/sjtu-canvas-skill/.env.example /tmp/sjtu-canvas-skill/SECURITY.md /tmp/sjtu-canvas-skill/CONTRIBUTING.md /tmp/sjtu-canvas-skill/LICENSE "$SKILL_DIR/"
 cd "$SKILL_DIR"
 uv run main --help
 ```
@@ -26,7 +30,7 @@ printf 'BASE_URL=%s\n' "$( [ -n "$BASE_URL" ] && echo SET || echo MISSING )"
 printf 'OC_COOKIE=%s\n' "$( [ -n "$OC_COOKIE" ] && echo SET || echo MISSING )"
 ```
 
-If `TOKEN` is missing, `uv run main --json list-courses` can prompt for it and hang in non-interactive tool calls. The skill's `scripts/main.py` loads `.env` from the skill directory, so `TOKEN` and `OC_COOKIE` may be present there even if not exported in the parent shell.
+These checks inspect exported variables only. The skill's `scripts/main.py` also loads `.env` from the skill directory, so `TOKEN` and `OC_COOKIE` may be present there even if not exported in the parent shell. Missing `TOKEN` prompts only when stdin is a terminal; non-interactive calls return an error. Check credential presence without printing values. See [credential precedence](../docs/credentials.md#保存和读取规则), including the fact that `study-note --workspace` loads the course Cookie but not the course Token.
 
 ## Windows aiohttp / aiodns timeout workaround
 

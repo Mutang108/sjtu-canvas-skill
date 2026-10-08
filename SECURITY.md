@@ -9,18 +9,20 @@ The following data must be treated as sensitive:
 - Canvas API Token
 - `oc.sjtu.edu.cn` Cookie / `OC_COOKIE`
 - jAccount credentials
+- Model provider API keys, including `ORCAROUTER_API_KEY`
 - Downloaded course files, subtitles, transcripts, and generated review notes
 
 Never paste real credentials into GitHub issues, pull requests, public chat rooms, screenshots, logs, or documentation examples.
 
 ## If your credential is exposed
 
-If you accidentally disclose a Token or Cookie:
+If you accidentally disclose a Token, Cookie, or model API key:
 
 1. Revoke or regenerate the Canvas API Token from Canvas settings.
-2. Log out of Canvas / jAccount or clear browser cookies to invalidate the leaked Cookie where possible.
+2. Log out of Canvas / jAccount and revoke affected sessions where available. Clearing a local browser cookie alone does not revoke a leaked copy on the server.
 3. Remove the secret from local files, commits, issues, or logs.
 4. If the secret entered git history, rotate it immediately instead of only deleting the visible line.
+5. Revoke an exposed model API key in the provider dashboard and update the host agent's local credentials.
 
 ## Reporting vulnerabilities
 
@@ -40,3 +42,4 @@ Contributions should follow these rules:
 - Do not commit `.env`, `.env.*`, downloaded course files, transcripts, or private review materials.
 - Do not bypass Canvas, SJTU classroom video, or course-level permission checks.
 - Use this project for personal study and review, not for unauthorized redistribution of course content.
+- Keep credentials out of model prompts. When using a cloud model provider, ensure that sending the selected course content to that service and its upstream providers is permitted.

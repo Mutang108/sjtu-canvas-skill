@@ -29,7 +29,10 @@ uv run main --help
 ```text
 scripts/        # CLI、Canvas API、SJTU 课堂视频、材料抽取和复习上下文生成逻辑
 tests/          # 单元测试与 CLI 行为测试
-README.md       # 面向学生用户的使用说明
+docs/           # 凭证、CLI、工作目录和可选模型服务指南
+docs/providers/ # 宿主 Agent 的 OrcaRouter 配置示例
+references/     # 面向 agent 的复习工作流与排查说明
+README.md       # 面向学生用户的快速入口
 SKILL.md        # 面向 agent 的 skill 描述
 ```
 
@@ -76,6 +79,7 @@ SKILL.md        # 面向 agent 的 skill 描述
 - Canvas API Token
 - `oc.sjtu.edu.cn` Cookie
 - jAccount 凭据
+- 模型服务 API Key（例如 `ORCAROUTER_API_KEY`）
 - 课程视频、字幕、课件等非公开课程资料
 
 文档示例请使用占位符，例如：
@@ -94,6 +98,9 @@ OC_COOKIE="your_oc_cookie"
 - 不鼓励批量传播课程资料、视频或字幕。
 - 命令行接口应尽量保持可组合、可测试、适合 agent 调用。
 - 对外输出日志时必须避免泄露 Cookie、Token 等敏感凭证。
+- 模型 Provider 由宿主 Agent 选择，配置示例保持可选；模型密钥不进入 Canvas CLI 或课程复习上下文。
+
+文档更新时，请保持 README 简短，将配置步骤和命令详解放在 `docs/`，并同步 `SKILL.md` 中的链接与实际 CLI 行为。修改 Provider 示例时，核对官方配置格式、密钥读取位置和选择 / 恢复方式，使用占位符验证格式，不提交真实密钥。
 
 ## 致谢
 

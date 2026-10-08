@@ -24,7 +24,9 @@ def test_write_transcript_files_uses_course_and_lesson_dirs_only(tmp_path):
     )
     assert Path(files["txt"]).exists()
     assert Path(files["metadata"]).exists()
-    assert "算法设计与分析/第27讲" in files["txt"]
+    assert Path(files["txt"]).relative_to(tmp_path).parts == (
+        "算法设计与分析", "第27讲", "transcript.txt"
+    )
     assert "srt" not in files
     assert "review" not in files
     assert not (tmp_path / "算法设计与分析" / "第27讲" / "transcript.srt").exists()

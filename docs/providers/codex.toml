@@ -1,0 +1,11 @@
+# Merge this provider table into the user-level ~/.codex/config.toml.
+# Keep existing providers and defaults. Set ORCAROUTER_API_KEY in the environment.
+# Select for one session:
+# codex -c model_provider=orcarouter --model orcarouter/auto
+# See ../orcarouter.md for setup, costs, and verification.
+
+[model_providers.orcarouter]
+name = "OrcaRouter"
+base_url = "https://api.orcarouter.ai/v1"
+wire_api = "responses"
+env_key = "ORCAROUTER_API_KEY"

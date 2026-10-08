@@ -1,0 +1,8 @@
+# Merge into the active Hermes config.yaml only when selecting OrcaRouter.
+# Store ORCAROUTER_API_KEY in the same Hermes profile's .env, not in this file.
+# Preserve unrelated configuration. See ../orcarouter.md for setup and rollback.
+model:
+  provider: custom
+  base_url: https://api.orcarouter.ai/v1
+  api_mode: chat_completions
+  default: orcarouter/auto
